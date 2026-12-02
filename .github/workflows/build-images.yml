@@ -173,3 +173,23 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,scope=${{ matrix.image }},mode=max
+
+      # CI 镜像默认 private，k8s/镜像代理匿名拉取会 401/403，推送后放开成 public
+      - if: github.event_name != 'pull_request'
+        name: Make package public
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_NAME: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /tmp/vis.out -w '%{http_code}' -X PATCH \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/user/packages/package/${IMAGE_NAME}" \
+            -d '{"visibility":"public"}')
+          echo "visibility patch http=$code"
+          if [ "$code" != "200" ] && [ "$code" != "204" ]; then
+            cat /tmp/vis.out || true
+            echo "::warning::could not set package visibility=$code"
+          fi
