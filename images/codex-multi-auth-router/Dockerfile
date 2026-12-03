@@ -1,7 +1,7 @@
 FROM node:24-alpine
 
 RUN apk add --no-cache socat && \
-    npm install -g codex-multi-auth@2.26.2
+    npm install -g codex-multi-auth@2.27.1
 
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
