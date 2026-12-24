@@ -57,3 +57,12 @@ scripts/new-image.sh my-image git@github.com:foo/bar.git main   # 带 submodule 
 | `scanservjs-hplip` | cups-web 的 scanservjs：基于 `sbs20/scanservjs`，预装 `hplip sane-utils`，替代 postStart 里的 apt-get |
 | `haproxy-ech` | HAProxy 3.4 + OpenSSL 4.0，`USE_ECH=1`（官方镜像用 OpenSSL 3.5，无 ECH）；`bind ... ech <dir>`，实验性 shared-mode |
 | `kube-state-backup` | `alpine/k8s:1.33.4`，预装 `git` 和 `age`，供集群状态备份 CronJob 使用 |
+| `moli-server` | 基于 `lexmount/moli` 官方 Release 二进制构建的 CDP / WebDriver 自动化服务，监听容器端口 `9222` |
+
+启动 Moli server 并映射默认端口：
+
+```bash
+docker run --rm -p 9222:9222 ghcr.io/tonyupup/moli-server:latest
+```
+
+该服务没有身份验证，请仅在可信网络中开放端口。
