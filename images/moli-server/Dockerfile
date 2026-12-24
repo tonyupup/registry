@@ -28,7 +28,7 @@ FROM debian:bookworm-slim
 
 RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends ca-certificates fonts-dejavu-core libfontconfig1 libfreetype6 libstdc++6; \
+    apt-get install -y --no-install-recommends ca-certificates fonts-dejavu-core fonts-noto-cjk libfontconfig1 libfreetype6 libstdc++6; \
     rm -rf /var/lib/apt/lists/*; \
     groupadd --gid 10001 --system moli; \
     useradd --uid 10001 --gid moli --create-home --home-dir /home/moli --system moli
