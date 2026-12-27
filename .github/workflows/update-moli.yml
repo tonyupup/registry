@@ -1,0 +1,79 @@
+name: update-moli
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: update-moli
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check and update Moli
+        id: moli
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          release_json=$(curl --proto '=https' --tlsv1.2 -fsSL \
+            https://api.github.com/repos/lexmount/moli/releases/latest)
+          tag=$(jq -r '.tag_name' <<<"$release_json")
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::unexpected Moli release tag: $tag"
+            exit 1
+          }
+          version="${tag#v}"
+
+          download_asset() {
+            local name=$1
+            curl --proto '=https' --tlsv1.2 -fsSL --retry 3 \
+              "https://github.com/lexmount/moli/releases/download/${tag}/${name}" \
+              -o "/tmp/${name}"
+          }
+
+          x86_name="moli-x86_64-unknown-linux-gnu.tar.gz"
+          arm_name="moli-aarch64-unknown-linux-gnu.tar.gz"
+          download_asset "$x86_name"
+          download_asset "$arm_name"
+
+          x86_sha=$(sha256sum "/tmp/${x86_name}" | cut -d' ' -f1)
+          arm_sha=$(sha256sum "/tmp/${arm_name}" | cut -d' ' -f1)
+
+          dockerfile="images/moli-server/Dockerfile"
+          sed -i -E "s/^ARG MOLI_VERSION=.*/ARG MOLI_VERSION=${version}/" "$dockerfile"
+          sed -i -E "s/^ARG MOLI_X86_64_SHA256=.*/ARG MOLI_X86_64_SHA256=${x86_sha}/" "$dockerfile"
+          sed -i -E "s/^ARG MOLI_AARCH64_SHA256=.*/ARG MOLI_AARCH64_SHA256=${arm_sha}/" "$dockerfile"
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "latest Moli: $tag (x86_64=$x86_sha, aarch64=$arm_sha)"
+
+      - name: Commit and push update
+        env:
+          TAG: ${{ steps.moli.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          if git diff --quiet -- images/moli-server/Dockerfile; then
+            echo "Moli is already up to date: $TAG"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add images/moli-server/Dockerfile
+          git diff --cached --check
+          git diff --cached --stat
+          git diff --cached -- images/moli-server/Dockerfile
+          git commit -m "chore(moli): update server image to ${TAG#v}"
+
+          git pull --ff-only origin main
+          git push origin main
