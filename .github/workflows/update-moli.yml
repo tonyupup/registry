@@ -75,5 +75,5 @@ jobs:
           git diff --cached -- images/moli-server/Dockerfile
           git commit -m "chore(moli): update server image to ${TAG#v}"
 
-          git pull --ff-only origin main
+          git pull --rebase origin main
           git push origin main
